@@ -1,5 +1,6 @@
 #include <mod/amlmod.h>
 #include <mod/logger.h>
+#include <stdint.h>
 
 #include "cleo.h"
 cleo_ifs_t* cleo = nullptr;
@@ -66,7 +67,7 @@ void fatal(const char *fmt, ...)
 	char str[256];
 	va_list lst;
 	va_start(lst, fmt);
-	vsprintf(str, fmt, lst);
+	vsnprintf(str, sizeof(str), fmt, lst);
 	va_end(lst);
 	__print_to_log(str);
 	exit(1);
@@ -74,9 +75,9 @@ void fatal(const char *fmt, ...)
 
 void intops__i32_i32_resi32(__handler_params)
 {
-	int param1 = cleo->ReadParam(handle)->i;
-	int param2 = cleo->ReadParam(handle)->i;
-	int *result = &cleo->GetPointerToScriptVar(handle)->i;
+	int32_t param1 = cleo->ReadParam(handle)->i;
+	int32_t param2 = cleo->ReadParam(handle)->i;
+	int32_t *result = &cleo->GetPointerToScriptVar(handle)->i;
 	if (__op_name_match(INTOPS_AND)) *result = param1 & param2; else
 	if (__op_name_match(INTOPS_OR))  *result = param1 | param2; else
 	if (__op_name_match(INTOPS_XOR)) *result = param1 ^ param2; else
@@ -89,8 +90,8 @@ void intops__i32_i32_resi32(__handler_params)
 
 void intops__i32_resi32(__handler_params)
 {
-	int param = cleo->ReadParam(handle)->i;
-	int *result = &cleo->GetPointerToScriptVar(handle)->i;
+	int32_t param = cleo->ReadParam(handle)->i;
+	int32_t *result = &cleo->GetPointerToScriptVar(handle)->i;
 	if (__op_name_match(INTOPS_NOT)) *result = ~param; else
 		__fatal_unk_op_or_func();
 	__if_func_verify_list();
@@ -98,8 +99,8 @@ void intops__i32_resi32(__handler_params)
 
 void intops__resi32_i32(__handler_params)
 {
-	int *var = &cleo->GetPointerToScriptVar(handle)->i;
-	int param = cleo->ReadParam(handle)->i;
+	int32_t *var = &cleo->GetPointerToScriptVar(handle)->i;
+	int32_t param = cleo->ReadParam(handle)->i;
 	if (__op_name_match(INTOPS_INP_AND)) *var &= param; else
 	if (__op_name_match(INTOPS_INP_OR))  *var |= param; else
 	if (__op_name_match(INTOPS_INP_XOR)) *var ^= param; else
@@ -112,7 +113,7 @@ void intops__resi32_i32(__handler_params)
 
 void intops__resi32(__handler_params)
 {
-	int *var = &cleo->GetPointerToScriptVar(handle)->i;
+	int32_t *var = &cleo->GetPointerToScriptVar(handle)->i;
 	if (__op_name_match(INTOPS_INP_NOT)) *var = ~*var; else
 		__fatal_unk_op_or_func();
 	__if_func_verify_list();
@@ -120,21 +121,29 @@ void intops__resi32(__handler_params)
 
 void intops__signex(__handler_params)
 {
-	int *var = &cleo->GetPointerToScriptVar(handle)->i;
+	int32_t *var = &cleo->GetPointerToScriptVar(handle)->i;
 	if (__op_name_match(INTOPS_SIGN_EX))
 	{
-		int size = cleo->ReadParam(handle)->i;
+		int32_t size = cleo->ReadParam(handle)->i;
 		if(size <= 0 || size > 4)
 		{
 			__if_func_verify_list();
 			return;
 		}
-		size_t offset = size * 8 - 1; // bit offset of top most bit in source value
-		bool signBit = *var & (1 << offset);
-		if(signBit)
-		{
-			*var |= 0xFFFFFFFF << offset; // set all upper bits
-		}
+
+		// Mask the source width before extending its sign bit.
+		const uint32_t bit_count = static_cast<uint32_t>(size) * 8U;
+		const uint32_t sign_mask = UINT32_C(1) << (bit_count - 1U);
+		const uint32_t value_mask = bit_count == 32U
+			? UINT32_MAX
+			: (UINT32_MAX >> (32U - bit_count));
+		uint32_t value = static_cast<uint32_t>(*var) & value_mask;
+
+		if ((value & sign_mask) != 0U)
+			value |= ~value_mask;
+
+		// Preserve the exact 32-bit bit pattern without a narrowing cast.
+		memcpy(var, &value, sizeof(value));
 	} else
 		__fatal_unk_op_or_func();
 	__if_func_verify_list();
