@@ -6,10 +6,10 @@ AndroidModLoader CLEO IntOperations plugin.
 
 The project builds both Android ABIs:
 
-- `armeabi-v7a` (ARM32), minimum API 17 in CI.
-- `arm64-v8a` (ARM64), minimum API 21 in CI.
+- `armeabi-v7a` (ARM32).
+- `arm64-v8a` (ARM64).
 
-The GitHub Actions workflow builds each ABI separately and verifies the resulting ELF class and machine type before uploading the `cleo-intoperations-android-libs` artifact.
+The GitHub Actions workflow uses Android NDK r24, targets Android API 21 for both ABIs, verifies the ELF class and machine type, and uploads the `cleo-intoperations-android-libs` artifact.
 
 ## Runtime dependency
 
